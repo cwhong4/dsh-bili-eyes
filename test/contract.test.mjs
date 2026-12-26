@@ -31,5 +31,5 @@ test('模型不能传路径、cookies、收件人', () => {
   for (const spec of Object.values(toolSpecs())) {
     assert.equal(Object.keys(spec.parameters).some((k) => /cookie|path|file|receiver|to_?uid|mid/i.test(k)), false, spec.name);
   }
-  assert.deepEqual(Object.keys(toolSpecs().dm.parameters), ['text'], '私信只能发给设置里的主人');
+  assert.deepEqual(Object.keys(toolSpecs().dm.parameters), ['text', 'image'], '私信只能发给设置里的主人（文字或本地图片）');
 });
