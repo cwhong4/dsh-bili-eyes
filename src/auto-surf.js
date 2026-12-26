@@ -141,7 +141,7 @@ export function decideSystem(cfg, parts) {
   const asks = [];
   const shape = [];
   if (parts.comments) {
-    asks.push(`comments：有没有哪条她真想在下面留言（没有就空数组）。最多 ${parts.comments} 条；一两句、像真人，30~80 字，不带链接和长数字，不 @ 人，不聊隐私，不刷屏不吵架；言之有物（接住视频里的具体内容），别只说「好看」。`);
+    asks.push(`comments：有没有哪条她真想在下面留言（没有就空数组）。最多 ${parts.comments} 条；一两句、像真人，30~80 字，不带链接和长数字，不 @ 人，不聊隐私，不刷屏不吵架；言之有物（接住视频里的具体内容），别只说「好看」，也别为了留言硬凑话题。`);
     shape.push('"comments":[{"i":编号,"text":"…"}]');
   }
   if (parts.recommend) {

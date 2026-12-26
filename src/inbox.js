@@ -193,7 +193,7 @@ export function itemLine(x) {
 }
 
 export function notifyText(items, now = Date.now()) {
-  return [`B站小号刚收到 ${items.length} 条新消息（${new Date(now).toTimeString().slice(0, 5)}，是新消息，不是过期提醒）：`, ...items.map(itemLine), '（用 bili_inbox 看详情；要回复评论用 bili_comment 并带上 inbox 编号，回完用 bili_inbox 标记处理完）'].join('\n');
+  return [`B站小号刚收到 ${items.length} 条新消息（${new Date(now).toTimeString().slice(0, 5)}，是新消息，不是过期提醒）：`, ...items.map(itemLine), '（用 bili_inbox 看详情；要回复评论用 bili_comment 并带上 inbox 编号，回完用 bili_inbox 标记处理完；主人如果是让她做事（比如让发图片），就用 bili_dm 的 image 参数把图真发过去，别只回文字；只是聊天就正常聊）'].join('\n');
 }
 
 /**
@@ -235,7 +235,7 @@ export function formatInbox(state) {
   const open = state.items.filter((x) => x.status === 'new' || x.status === 'notified');
   if (!open.length) return `${INBOX_NOTE}\n收件箱里没有待处理的消息。`;
   return [INBOX_NOTE, `待处理 ${open.length} 条：`, ...open.slice(-20).map(itemLine),
-    '回复评论：bili_comment({inbox:"编号", text:"…"})；主人的私信要回就用 bili_dm。处理完（回了或不打算回）用 bili_inbox({action:"done", ids:[…]}) 标记。'].join('\n');
+    '回复评论：bili_comment({inbox:"编号", text:"…"})；主人的私信要回就用 bili_dm；主人如果是让她做事（如发图片），就用 bili_dm({image:"本地图片绝对路径"}) 真把图发过去，别只回文字；只是聊天就正常聊。处理完（回了或不打算回）用 bili_inbox({action:"done", ids:[…]}) 标记。'].join('\n');
 }
 
 /** 标记处理完 / 忽略。返回改了几条。 */

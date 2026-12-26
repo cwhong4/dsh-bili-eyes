@@ -536,6 +536,18 @@ export class BiliClient {
     return { attribute: Number(d?.attribute) || 0, mtime: Number(d?.mtime) || 0, tags: d?.tag ?? [] };
   }
 
+  /** mid 的粉丝 UID 列表（关注了她的人）。只给数量不大的号用。 */
+  async fansOf(mid, { maxPages = 5 } = {}) {
+    const out = [];
+    for (let pn = 1; pn <= maxPages; pn += 1) {
+      const d = await this.request(`https://api.bilibili.com/x/relation/fans?vmid=${Number(mid)}&pn=${pn}&ps=50`);
+      const list = d?.list ?? [];
+      out.push(...list.map((x) => Number(x.mid)));
+      if (list.length < 50) break;
+    }
+    return out;
+  }
+
   /**
    * 关注（act 1）/ 取关（act 2）。字段和空间页点「关注」时一致；这个接口不带 WBI 签名。
    * 已经关注过会返回 22014，调用方当成功。
@@ -584,6 +596,23 @@ export class BiliClient {
         'msg[sender_uid]': sender, 'msg[receiver_type]': 1, 'msg[receiver_id]': Number(receiverMid),
         'msg[msg_type]': 1, 'msg[msg_status]': 0, 'msg[dev_id]': devId, 'msg[timestamp]': Math.floor(Date.now() / 1000),
         'msg[new_face_version]': 0, 'msg[content]': JSON.stringify({ content: text }),
+        from_firework: 0, build: 0, mobi_app: 'web', csrf_token: csrf, csrf,
+      },
+    });
+  }
+
+  /** 发一条图片私信。pic 是 uploadImage 的返回 {url,width,height,size,type}。 */
+  async sendDmImage({ receiverMid, pic, devId = crypto.randomUUID().toUpperCase() }) {
+    const csrf = this.csrf();
+    const sender = Number(this.cookies.DedeUserID);
+    const q = wbiSign({ w_sender_uid: sender, w_receiver_id: Number(receiverMid), w_dev_id: devId }, await this.mixinKey());
+    const content = { url: pic.url, width: pic.width, height: pic.height, imageType: pic.type || 'png', original: 1, size: pic.size || 0 };
+    return this.request(`https://api.vc.bilibili.com/web_im/v1/web_im/send_msg?${q}`, {
+      method: 'POST',
+      form: {
+        'msg[sender_uid]': sender, 'msg[receiver_type]': 1, 'msg[receiver_id]': Number(receiverMid),
+        'msg[msg_type]': 2, 'msg[msg_status]': 0, 'msg[dev_id]': devId, 'msg[timestamp]': Math.floor(Date.now() / 1000),
+        'msg[new_face_version]': 0, 'msg[content]': JSON.stringify(content),
         from_firework: 0, build: 0, mobi_app: 'web', csrf_token: csrf, csrf,
       },
     });

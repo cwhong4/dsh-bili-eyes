@@ -54,8 +54,14 @@ export const bvList = (s) => [...new Set(String(s ?? '').match(/BV[0-9A-Za-z]{10
 /** 主人最近的投稿（半小时更新一次）写进 st.guard.videos。 */
 export async function refreshVideos(client, cfg, st, now = Date.now(), force = false) {
   if (!force && now - st.guard.videosAt < VIDEO_REFRESH_MS) return;
-  const list = await client.upVideos(cfg.ownerMid);
-  for (const v of list) st.guard.videos[v.bvid] = { ...(st.guard.videos[v.bvid] ?? {}), bvid: v.bvid, title: v.title, pubdate: v.pubdate, owner: true };
+  // 主人的投稿 + 她自己（登录号）的投稿都盯
+  const cred = loadCredential();
+  const selfMid = Number(cred?.cookies?.DedeUserID) || 0;
+  const mids = [...new Set([Number(cfg.ownerMid) || 0, selfMid].filter(Boolean))];
+  for (const mid of mids) {
+    const list = await client.upVideos(mid);
+    for (const v of list) st.guard.videos[v.bvid] = { ...(st.guard.videos[v.bvid] ?? {}), bvid: v.bvid, title: v.title, pubdate: v.pubdate, owner: true, upMid: mid };
+  }
   st.guard.videosAt = now;
 }
 
@@ -131,7 +137,7 @@ export async function pollGuard({ cfg = loadConfig(), getAsk = null, now = Date.
             if (!v.aid) {
               const info = await client.view({ bvid: w.bvid });
               v = { ...v, aid: Number(info.aid), title: info.title ?? v.title ?? '', desc: clip(info.desc, 500),
-                pubdate: Number(info.pubdate) || v.pubdate || 0, owner: Number(info.owner?.mid) === Number(cfg.ownerMid) };
+                pubdate: Number(info.pubdate) || v.pubdate || 0, owner: [Number(cfg.ownerMid), Number(cred.cookies.DedeUserID) || 0].includes(Number(info.owner?.mid)) };
               st.guard.videos[w.bvid] = v;
             }
             if (!v.owner) continue;

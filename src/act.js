@@ -317,7 +317,11 @@ async function perform(client, d, cfg, auditFile) {
     const withPic = pictures ? `（带表情包「${p.sticker.name}」）` : '';
     return { rpid, state, hidden: state != null && state !== 0, withPic: Boolean(pictures), info: (state === 0 ? `${KIND_TEXT[d.kind]}发出去了${withPic}（已确认别人看得到）` : `${KIND_TEXT[d.kind]}发出去了${withPic}`) + stickerNote };
   }
-  if (d.kind === 'dm') { await client.sendDm({ receiverMid: p.to, text: p.text }); return { info: '私信发出去了' }; }
+  if (d.kind === 'dm') {
+    if (p.pic) await client.sendDmImage({ receiverMid: p.to, pic: p.pic });
+    if (p.text) await client.sendDm({ receiverMid: p.to, text: p.text });
+    return { info: p.pic && p.text ? '私信发出去了（图片+文字）' : p.pic ? '私信图片发出去了' : '私信发出去了' };
+  }
   if (FOLLOW.has(d.kind)) return performFollow(client, d, cfg?.followTag || DEFAULT_FOLLOW_TAG);
   if (d.kind === 'post') { const r = await client.postDynamic(p.text); return { rpid: String(r?.dyn_id_str ?? ''), info: '动态发出去了' }; }
   throw new ActError(`不认识的操作 ${d.kind}`);

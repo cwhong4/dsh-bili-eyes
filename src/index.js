@@ -85,11 +85,13 @@ const FAV_DESCRIPTION = [
 const COMMENT_DESCRIPTION = [
   '用 B站账号发评论：给 url 在视频下面发一条顶层评论；同时给 rpid 是回复那条评论（楼中楼）；给 inbox 编号是回复收件箱里那条（不用再给 url）。mention=true 会 @ 主人（只能 @ 主人，别人一律不能 @）。',
   '像真人一样说话：一两句、300 字以内，不带链接和长串数字，不聊隐私（主人是谁、QQ、群里的事都别提），不刷屏、不吵架。同一个视频只能发一条顶层评论。',
+  '回复前先看对方是不是已经把话说完、话题已经收尾了：收尾了就不回，不为了回而回，别自己硬扯新话题。',
   WRITE_NOTE,
 ].join('\n');
 
 const DM_DESCRIPTION = [
-  '用 B站账号给主人发私信（只能发给主人，500 字以内）。适合把逛到的好东西详细讲给主人听，或者回主人的私信。',
+  '用 B站账号给主人发私信（只能发给主人，500 字以内，可带一张本地图片：image 填图片绝对路径）。适合把逛到的好东西详细讲给主人听，或者回主人的私信。看主人是不是真想让话继续，话题已经收尾就别硬续。',
+  '先自己判断主人这句是要你做事，还是单纯聊天：是要求（发图片、发文件、看视频等）就直接动手做，发图片用 image 参数传本地图片路径真发过去，别只回文字；只是聊天就正常聊。',
   WRITE_NOTE,
 ].join('\n');
 
@@ -216,7 +218,8 @@ export function toolSpecs(cfg = loadConfig(), stickers = loadStickers().list) {
       ...(cfg.stickerOn && stickers.length ? { sticker: { type: 'string', description: '带一张表情包：填说明里列的名字，可选；只有顶层评论能带（楼中楼 B站 不让带图）' } } : {}),
     }),
     dm: tool('bili_dm', withEmotes(DM_DESCRIPTION), {
-      text: { type: 'string', required: true, description: '私信正文（500 字以内）' },
+      text: { type: 'string', description: '私信正文（500 字以内，可选）' },
+      image: { type: 'string', description: '要发给主人的本地图片绝对路径（可选）：给了就真的把图传过去，可只发图' },
     }),
     post: tool('bili_post', withEmotes(POST_DESCRIPTION), {
       text: { type: 'string', required: true, description: '动态正文（500 字以内）' },

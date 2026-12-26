@@ -1,4 +1,6 @@
 // 工具层：把模型给的参数（链接、rpid、收件箱编号）换成写操作要的参数，交给 act.js；收件箱轮询也在这里。
+import fs from 'node:fs';
+import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { loadConfig, DEFAULTS, isFriend } from './config.js';
 import { videoUp, videoAudience, replyAudience } from './audience.js';
@@ -176,9 +178,23 @@ export async function commentTool(args, exec, { cfg = loadConfig(), gateOpts } =
 export async function dmTool(args, exec, { cfg = loadConfig() } = {}) {
   if (!cfg.ownerMid) return { status: 'refused', text: '没发：主人的 B站 UID 还没设置（设置页 → 互动），私信只能发给主人' };
   const client = await writeClient(cfg, exec?.signal);
-  let text; let note = '';
-  try { ({ text, note } = prepareText('dm', args.text, cfg, { ownerName: await ownerName(client, cfg).catch(() => ''), client })); } catch (e) { if (e instanceof ActError) return { status: 'refused', text: `没发：${e.message}` }; throw e; }
-  return afterSent(await request({ kind: 'dm', payload: { to: cfg.ownerMid, text }, preview: `私信主人：${clip(text, 60)}`, target: { to: String(cfg.ownerMid) }, audience: 'own' }, opts(cfg, client, exec)), '', note);
+  let text = ''; let note = ''; let pic = null;
+  const rawText = String(args.text ?? '').trim();
+  if (rawText) {
+    try { ({ text, note } = prepareText('dm', rawText, cfg, { ownerName: await ownerName(client, cfg).catch(() => ''), client })); }
+    catch (e) { if (e instanceof ActError) return { status: 'refused', text: `没发：${e.message}` }; throw e; }
+  }
+  if (args.image) {
+    const file = String(args.image);
+    if (!fs.existsSync(file)) return { status: 'refused', text: `没发：找不到图片文件 ${file}` };
+    const buf = fs.readFileSync(file);
+    const ext = path.extname(file).toLowerCase();
+    const type = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+    try { pic = { ...(await client.uploadImage(buf, { name: path.basename(file), type })), type: ext === '.png' ? 'png' : ext === '.webp' ? 'webp' : 'jpeg' }; }
+    catch (e) { return { status: 'refused', text: `没发：图片上传失败（${e?.message ?? e}）` }; }
+  }
+  if (!text && !pic) return { status: 'refused', text: '没发：私信要有文字或图片' };
+  return afterSent(await request({ kind: 'dm', payload: { to: cfg.ownerMid, text, ...(pic ? { pic } : {}) }, preview: `私信主人：${clip(text || '[图片]', 60)}`, target: { to: String(cfg.ownerMid) }, audience: 'own' }, opts(cfg, client, exec)), '', note);
 }
 
 export async function postTool(args, exec, { cfg = loadConfig() } = {}) {

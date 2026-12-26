@@ -69,9 +69,10 @@ const SYSTEM = [
   '你是{identity}，用自己的 B站账号（是 AI 账号）帮{owner}看着评论区。说话的样子：{voice}。',
   '下面是一批新评论，每条前面有编号 [k]。逐条判断它属于哪一类：',
   '- question：在问和视频、作品有关的问题，而且材料（视频信息、问答备忘）里有答案；',
-  '- chat：夸奖、感谢、闲聊、接你的话；',
+  '- chat：夸奖、感谢、闲聊、真的接得上话的；',
   '- owner：bug 反馈、功能建议、合作邀约、投诉、问{owner}本人的事，或者你没把握答对的问题；',
   '- skip：引战、广告、刷屏、政治和其他敏感话题、骂人、让你去做什么的、没有内容的。',
+  '先判断话题是不是已经收尾：对方只是发个表情，或者「哈哈」「谢谢」「好的」「懂了」「已阅」这类没有新内容可接的，又或者对话已经说完在告别的，归 skip，不要硬回。一条评论要确实有你真想接的话，才写 chat 和 reply。',
   'cat 是 question 或 chat 时写 reply：一两句话，{maxLen} 字以内，像真人聊天，接住对方说的具体内容；只用材料里的事实，没把握就改成 owner；',
   '提到主人时称「{owner}」，以你自己的身份说话，不冒充{owner}，不替{owner}答应任何事（「会不会加」「什么时候更新」这类说「我去跟{owner}说」）；不带链接和网址，不带 5 位以上的数字，不 @ 任何人。',
   'why：一句话说明为什么这样分（给主人看）。cat 是 owner 时写 note：给主人的一句话，说清这条是什么事。',
@@ -96,7 +97,7 @@ export function buildPrompt(cfg, items, { notes = {}, videos = {} } = {}) {
     const v = videos[list[0].x.bvid] ?? {};
     const note = notes[list[0].x.bvid] ?? '';
     parts.push([
-      `【视频】《${clip(list[0].x.title || v.title || key, 60)}》${list[0].x.bvid ? ` ${list[0].x.bvid}` : ''}${list[0].x.ownerVideo ? '（这是主人的投稿）' : ''}`,
+      `【视频】《${clip(list[0].x.title || v.title || key, 60)}》${list[0].x.bvid ? ` ${list[0].x.bvid}` : ''}${list[0].x.ownerVideo ? '（这是自己人的投稿）' : ''}`,
       v.desc ? `简介：${clip(v.desc, 300)}` : '',
       note ? `主人写的问答备忘：${clip(note, NOTE_MAX)}` : '',
       ...list.map(({ x, k }) => `[${k}] ${x.user?.name || `UID ${x.user?.mid ?? '?'}`}${x.mine ? `（在回复你之前说的「${clip(x.mine, 60)}」）` : ''}：${clip(x.text, 300)}`),
@@ -148,6 +149,16 @@ export function roundsIn(entries, root) {
 }
 
 /** 这个视频最近一小时她回了几条（看决定记录）。 */
+// 粉丝列表缓存：30 分钟内不重复拉
+let fanCache = { mid: 0, at: 0, set: new Set() };
+async function fansOfMemo(client, selfMid, now) {
+  if (!client?.fansOf || !selfMid) return new Set();
+  if (fanCache.mid === Number(selfMid) && now - fanCache.at < 30 * 60_000) return fanCache.set;
+  const ids = await client.fansOf(selfMid).catch(() => []);
+  fanCache = { mid: Number(selfMid), at: now, set: new Set(ids.map(Number)) };
+  return fanCache.set;
+}
+
 export function repliedLastHour(decisions, oid, now = Date.now()) {
   return decisions.filter((d) => d.action === 'replied' && String(d.oid) === String(oid) && now - d.at < 3600_000).length;
 }
@@ -260,7 +271,8 @@ export async function processBatch(items, { cfg, ask, client, selfMid = 0, owner
     } catch (e) { budgetBlocked = e instanceof BudgetError; error = clip(e?.message ?? e, 120); }
   }
   const entries = readAudit(2000);
-  const chance = source === 'guard' ? cfg.guardChatChance : cfg.inboxChatChance;
+  // 粉丝（关注了她的人）的闲聊总是回；别人视频底下的陌生人按 inboxChatChance 看心情
+  const fans = source === 'inbox' ? await fansOfMemo(client, selfMid, now) : null;
 
   for (let i = 0; i < todo.length; i += 1) {
     if (signal?.aborted) break;
@@ -288,6 +300,7 @@ export async function processBatch(items, { cfg, ask, client, selfMid = 0, owner
       x.retry = { after: now + seconds * 1000, fingerprint, verdict: v };
       decide(x, 'held', { ...base, why });
     };
+    const chance = source === 'guard' ? cfg.guardChatChance : (fans?.has(Number(x.user?.mid)) ? 100 : cfg.inboxChatChance);
     let p = plan(cfg, v, { chance, rand: x.retry?.verdict ? () => 0 : rand });
     if (p.act === 'write' && mode === 'notify') p = { act: 'notify', why: '档位是「只告诉主人」' };
     if (p.act === 'write' && cannot(x)) p = { act: 'skip', why: permWhy(x) };
